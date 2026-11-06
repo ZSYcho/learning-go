@@ -6,6 +6,7 @@ import (
 
 // we have three handlers
 
+// loggedInUserKey is the session key used to store and retrieve the authenticated user's identifier.
 const (
 	loggedInUserKey = "logged_in_user_id"
 )
@@ -19,6 +20,7 @@ func (app *application) home(w http.ResponseWriter, r *http.Request) {
 
 func (app *application) login(w http.ResponseWriter, r *http.Request) {
 	//app.session.Put(r, "userID", "kevin")
+	app.infoLog.Printf("Logging in: %s", app.session.GetString(r, loggedInUserKey))
 
 	if r.Method == http.MethodPost {
 		if err := r.ParseForm(); err != nil {
@@ -44,7 +46,7 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 
 		email := r.FormValue("email")
 		password := r.FormValue("password")
-		id, err := app.userRepo.Authenticate(email, password)
+		_, err := app.userRepo.Authenticate(email, password)
 		if err != nil {
 			form.Errors.Add("generic", err.Error())
 			app.render(w, r, "login.html", &templateData{
@@ -55,7 +57,8 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 
 		// logged in
 
-		app.session.Put(r, loggedInUserKey, id)
+		app.session.Put(r, loggedInUserKey, email)
+		app.session.Put(r, "flash", "Logged in successfully")
 
 		app.infoLog.Println("Logged in")
 
@@ -67,7 +70,50 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) register(w http.ResponseWriter, r *http.Request) {
-	app.render(w, r, "register.html", nil)
+
+	if r.Method == http.MethodPost {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+
+		form := NewForm(r.PostForm)
+		form.Required("email", "password", "name").
+			MaxLength("email", 255).
+			MaxLength("password", 255).
+			MinLength("email", 3).
+			MinLength("password", 3).
+			MinLength("name", 3).
+			Matches("email", EmailRX)
+
+		if !form.Valid() {
+			form.Errors.Add("generic", "The data you submitted was not valid.")
+			app.render(w, r, "register.html", &templateData{
+				Form: form,
+			})
+			return
+		}
+
+		email := r.FormValue("email")
+		password := r.FormValue("password")
+		name := r.FormValue("name")
+		avatar := r.FormValue("avatar")
+
+		_, err := app.userRepo.CreateUser(name, email, password, avatar)
+		if err != nil {
+			form.Errors.Add("generic", err.Error())
+			app.render(w, r, "register.html", &templateData{
+				Form: form,
+			})
+			return
+		}
+
+		app.session.Put(r, "flash", "You are registered successfully")
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	}
+	app.render(w, r, "register.html", &templateData{
+		Form: NewForm(r.PostForm),
+	})
 }
 
 func (app *application) about(w http.ResponseWriter, r *http.Request) {
