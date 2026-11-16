@@ -22,6 +22,11 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 	//app.session.Put(r, "userID", "kevin")
 	app.infoLog.Printf("Logging in: %s", app.session.GetString(r, loggedInUserKey))
 
+	if app.isAuthenticated(r) {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
 	if r.Method == http.MethodPost {
 		if err := r.ParseForm(); err != nil {
 			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
@@ -63,6 +68,7 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 		app.infoLog.Println("Logged in")
 
 		http.Redirect(w, r, "/submit", http.StatusSeeOther)
+		return
 	}
 	app.render(w, r, "login.html", &templateData{
 		Form: NewForm(r.PostForm),
@@ -70,6 +76,11 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) register(w http.ResponseWriter, r *http.Request) {
+
+	if app.isAuthenticated(r) { // maybe this can be made a middleware
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
 
 	if r.Method == http.MethodPost {
 		if err := r.ParseForm(); err != nil {
@@ -110,7 +121,9 @@ func (app *application) register(w http.ResponseWriter, r *http.Request) {
 
 		app.session.Put(r, "flash", "You are registered successfully")
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
 	}
+
 	app.render(w, r, "register.html", &templateData{
 		Form: NewForm(r.PostForm),
 	})
@@ -126,4 +139,11 @@ func (app *application) contact(w http.ResponseWriter, r *http.Request) {
 
 func (app *application) submit(w http.ResponseWriter, r *http.Request) {
 	app.render(w, r, "submit.html", nil)
+}
+
+func (app *application) logout(w http.ResponseWriter, r *http.Request) {
+	app.session.Remove(r, loggedInUserKey)
+	app.session.Put(r, "flash", "You are logged out")
+
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
