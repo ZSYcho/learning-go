@@ -24,7 +24,7 @@ func (e formErrors) Get(field string) string {
 	return es[0]
 }
 
-type Form struct {
+type Form struct { // Form is nothing more than just a map
 	url.Values
 	Errors formErrors
 }
@@ -85,3 +85,5 @@ func (f *Form) Matches(field string, pattern *regexp.Regexp) *Form {
 	}
 	return f
 }
+
+// Let's give Alex Edwards the credit around Go community!

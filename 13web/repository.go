@@ -93,7 +93,9 @@ func (r *SQLUserRepository) GetUserByEmail(email string) (*User, error) {
 	return &user, nil
 }
 
-func (r *SQLUserRepository) Authenticate(email, password string) (int, error) {
+func (r *SQLUserRepository) Authenticate(email, password string) (int, error) {//Authenticate method shouldn't belong here
+	// You can see in this method we didn't use any SQL
+
 	user, err := r.GetUserByEmail(email)
 	if err != nil {
 		return 0, err

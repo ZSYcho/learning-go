@@ -60,7 +60,7 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// logged in
+		// logged in and put the message into the session
 
 		app.session.Put(r, loggedInUserKey, email)
 		app.session.Put(r, "flash", "Logged in successfully")

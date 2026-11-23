@@ -9,7 +9,8 @@ import (
 )
 
 func (app *application) routes() http.Handler {
-	mux := http.NewServeMux()
+	mux := http.NewServeMux() // we use the standard HTTP library instead the alice library
+	// and we are going to use gin to build more
 
 	defaultMiddleware := alice.New(app.recover, app.logger)
 	secureMiddleware := alice.New(app.session.Enable, app.authenticate)
@@ -20,8 +21,8 @@ func (app *application) routes() http.Handler {
 	mux.Handle("/logout", secureMiddleware.ThenFunc(app.logout))
 	mux.Handle("/submit", secureMiddleware.Append(app.requireAuth).ThenFunc(app.submit))
 	mux.Handle("/register", secureMiddleware.ThenFunc(app.register))
-	mux.HandleFunc("/contact", app.contact)
-	mux.HandleFunc("/about", app.about)
+	mux.Handle("/contact", secureMiddleware.ThenFunc(app.contact))
+	mux.Handle("/about", secureMiddleware.ThenFunc(app.about))
 
 	//handler := app.recover(app.logger(app.session.Enable(mux)))
 
