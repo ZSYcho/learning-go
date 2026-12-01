@@ -39,7 +39,7 @@ func (app *application) login(w http.ResponseWriter, r *http.Request) {
 			MaxLength("password", 255).
 			MinLength("email", 3).
 			MinLength("password", 6).
-			Matches("email", EmailRX)
+			IsEmail("email")
 
 		if !form.Valid() {
 			form.Errors.Add("generic", "The data you submitted was not valid.")
@@ -95,7 +95,7 @@ func (app *application) register(w http.ResponseWriter, r *http.Request) {
 			MinLength("email", 3).
 			MinLength("password", 3).
 			MinLength("name", 3).
-			Matches("email", EmailRX)
+			IsEmail("email")
 
 		if !form.Valid() {
 			form.Errors.Add("generic", "The data you submitted was not valid.")
