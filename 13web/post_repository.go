@@ -37,7 +37,7 @@ type Comment struct {
 type Filter struct {
 	Page     int
 	PageSize int
-	OderBy   string
+	OrderBy  string
 	Query    string
 }
 
@@ -180,4 +180,115 @@ func (r *SQLPostRepository) GetByID(postID int) (*Post, error) {
 		return nil, err
 	}
 	return &post, nil
+}
+
+func (r *SQLPostRepository) GetAll(filter Filter) ([]Post, Metadata, error) {
+	// validate the filter firstly
+	if err := filter.Validate(); err != nil {
+		return nil, Metadata{}, err
+	}
+
+	baseQuery := `
+		SELECT
+			COUNT(*) OVER() as total_records,           -- total matches BEFORE LIMIT, repeated on every row
+			p.id, p.title, p.url, p.user_id, p.created_at,
+			u.name as user_name,
+			COUNT(DISTINCT c.id) as comment_count,
+			COUNT(DISTINCT v.user_id) as vote_count
+		FROM posts p									-- p, u, c, v are table aliases
+		LEFT JOIN users u ON p.user_id = u.id			-- attach the author
+		LEFT JOIN comments c ON p.id = c.post_id		-- attach comments, to count them
+		LEFT JOIN votes v ON p.id = v.post_id			-- attach votes, to count them
+	`
+
+	var args []interface{}
+	//var argIndex int = 1
+
+	if filter.Query != "" {
+		baseQuery += " WHERE LOWER(p.title) LIKE ?"
+		args = append(args, "%"+strings.ToLower(filter.Query)+"%")
+		//argIndex++
+	}
+
+	baseQuery += " GROUP BY p.id, p.title, p.url, p.user_id, p.created_at, u.name"
+	if filter.OrderBy == "popular" {
+		baseQuery += " ORDER BY vote_count DESC, p.created_at DESC"
+	} else {
+		baseQuery += " ORDER BY p.created_at DESC"
+	}
+
+	// set up the pagination
+	limit := filter.PageSize
+	offset := filter.PageSize * (filter.Page - 1)
+	args = append(args, limit, offset)
+	baseQuery += " LIMIT ? OFFSET ?"
+
+	rows, err := r.db.Query(baseQuery, args...)
+	if err != nil {
+		return nil, Metadata{}, err
+	}
+	//because you're querying multiple rows, you need to defer the closing
+	defer rows.Close()
+
+	var posts []Post
+	var totalRecords int
+	for rows.Next() {
+		var post Post
+		err = rows.Scan(&totalRecords, &post.ID, &post.Title, &post.URL, &post.UserID,
+			&post.CreatedAt, &post.UserName, &post.CommentCount, &post.VoteCount)
+		if err != nil {
+			return nil, Metadata{}, err
+		}
+		post.TotalRecords = totalRecords
+		posts = append(posts, post)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, Metadata{}, err
+	}
+
+	if len(posts) == 0 {
+		return []Post{}, Metadata{}, nil
+	}
+
+	metadata := calculateMetadata(totalRecords, filter.Page, filter.PageSize)
+	return posts, metadata, nil
+}
+
+func (r *SQLPostRepository) GetComments(postID int) ([]Comment, error) {
+	query := `
+		SELECT c.id, c.body, c.user_id, c.created_at, u.name as user_name,
+		FROM comments c
+		LEFT JOIN users u ON c.user_id = u.id
+		WHERE c.post_id = ?		
+		ORDER BY c.created_at ASC
+	`
+
+	rows, err := r.db.Query(query, postID)
+
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var comments []Comment
+	for rows.Next() {
+		var comment Comment
+		err := rows.Scan(&comment.ID, &comment.Body, &comment.UserID, &comment.PostID,
+			&comment.CreatedAt, &comment.UserName)
+		if err != nil {
+			return nil, err
+		}
+
+		comments = append(comments, comment)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	if len(comments) == 0 {
+		return []Comment{}, nil
+	}
+
+	return comments, nil
 }
