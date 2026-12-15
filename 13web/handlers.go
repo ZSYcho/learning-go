@@ -167,7 +167,51 @@ func (app *application) contact(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) submit(w http.ResponseWriter, r *http.Request) {
-	app.render(w, r, "submit.html", nil)
+
+	// Post request
+	if r.Method == http.MethodPost {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+		form := NewForm(r.PostForm)
+		form.Required("title", "url").
+			MaxLength("title", 255).
+			MaxLength("url", 255).
+			MinLength("title", 3)
+
+		if !form.Valid() {
+			form.Errors.Add("generic", "The data you submitted was not valid.")
+			app.render(w, r, "submit.html", &templateData{
+				Form: form,
+			})
+			return
+		}
+
+		title := r.FormValue("title")
+		url := r.FormValue("url")
+
+		user := app.getUserFromContext(r.Context())
+		id, err := app.postRepo.CreatePost(title, url, user.ID)
+		if err != nil {
+			app.errorLog.Printf("error creating post: %s\n", err.Error())
+			form.Errors.Add("generic", "creation of post failed")
+			app.render(w, r, "submit.html", &templateData{
+				Form: form,
+			})
+			return
+		}
+
+		app.session.Put(r, "flash", "post created successfully")
+		app.infoLog.Printf("Post created with %d", id)
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
+	// Get request
+	app.render(w, r, "submit.html", &templateData{
+		Form: NewForm(r.PostForm),
+	})
 }
 
 func (app *application) logout(w http.ResponseWriter, r *http.Request) {
