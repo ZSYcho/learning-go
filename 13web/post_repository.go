@@ -3,9 +3,13 @@ package main
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"math"
+	"net/url"
 	"strings"
 	"time"
+
+	"github.com/dromara/carbon/v2"
 )
 
 var (
@@ -67,17 +71,18 @@ func calculateMetadata(totalRecords, page, pageSize int) Metadata {
 		return Metadata{}
 	}
 	meta := Metadata{
-		CurrentPage: page,
-		PageSize:    pageSize,
-		FirstPage:   1,
-		LastPage:    int(math.Ceil(float64(totalRecords) / float64(pageSize))),
+		CurrentPage:  page,
+		PageSize:     pageSize,
+		FirstPage:    1,
+		LastPage:     int(math.Ceil(float64(totalRecords) / float64(pageSize))),
+		TotalRecords: totalRecords,
 	}
 	meta.NextPage = meta.CurrentPage + 1
 	meta.PrevPage = meta.CurrentPage - 1
-	if meta.CurrentPage <= meta.PrevPage {
+	if meta.CurrentPage <= meta.FirstPage {
 		meta.PrevPage = 0
 	}
-	if meta.CurrentPage >= meta.NextPage {
+	if meta.CurrentPage >= meta.LastPage {
 		meta.NextPage = 0
 	}
 
@@ -291,4 +296,33 @@ func (r *SQLPostRepository) GetComments(postID int) ([]Comment, error) {
 	}
 
 	return comments, nil
+}
+
+func (p *Post) GetVoteCountsHuman() string {
+	if p.VoteCount > 1 {
+		return fmt.Sprintf("%d votes", p.VoteCount)
+	}
+
+	return fmt.Sprintf("%d vote", p.VoteCount)
+}
+
+func (p *Post) GetCommentCountsHuman() string {
+	if p.CommentCount > 1 {
+		return fmt.Sprintf("%d comments", p.CommentCount)
+	}
+
+	return fmt.Sprintf("%d comment", p.CommentCount)
+}
+
+func (p *Post) CreatedAtHuman() string {
+	return carbon.NewCarbon(p.CreatedAt).DiffForHumans()
+}
+
+func (p *Post) Host() string {
+	ur, err := url.Parse(p.URL)
+	if err != nil {
+		return "<invalid-host>"
+	}
+
+	return ur.Hostname()
 }

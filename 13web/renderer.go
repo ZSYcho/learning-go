@@ -18,6 +18,8 @@ type templateData struct {
 	Form            *Form
 	IsAuthenticated bool
 	Flash           string
+	Posts           []Post
+	Metadata        Metadata
 }
 
 func NewTemplateRenderer(templateDir string, isDev bool) *TemplateRenderer {

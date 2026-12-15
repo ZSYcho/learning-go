@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"strconv"
 )
 
 // we have three handlers
@@ -11,11 +12,39 @@ const (
 	loggedInUserKey = "logged_in_user_id"
 )
 
+func (app *application) readIntWithDefault(r *http.Request, key string, dvalue int) int {
+	v, err := strconv.Atoi(r.URL.Query().Get(key))
+	if err != nil {
+		return dvalue
+	}
+	return v
+}
+
 func (app *application) home(w http.ResponseWriter, r *http.Request) {
 	//app.infoLog.Printf("Session data: %s", app.session.GetString(r, "userID"))
-	app.render(w, r, "index.html", nil)
+
 	//homeContent := fmt.Sprintf(htmlContent, "Home", "<h1>Hello, welcome to the homepage</h1>")
 	//_, _ = w.Write([]byte(homeContent))
+
+	filter := Filter{
+		Query:    r.URL.Query().Get("q"),
+		OrderBy:  r.URL.Query().Get("order_by"),
+		Page:     app.readIntWithDefault(r, "page", 1),
+		PageSize: app.readIntWithDefault(r, "page_size", 10),
+	}
+
+	posts, metadata, err := app.postRepo.GetAll(filter)
+	if err != nil {
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+
+	app.infoLog.Printf("\nMetadata: %+v\n", metadata)
+
+	app.render(w, r, "index.html", &templateData{
+		Posts:    posts,
+		Metadata: metadata,
+	})
 }
 
 func (app *application) login(w http.ResponseWriter, r *http.Request) {
