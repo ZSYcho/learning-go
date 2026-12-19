@@ -22,6 +22,8 @@ type templateData struct {
 	Metadata        Metadata
 	Comments        []Comment
 	Post            *Post
+	NextLink        string
+	PrevLink        string
 }
 
 func NewTemplateRenderer(templateDir string, isDev bool) *TemplateRenderer {
