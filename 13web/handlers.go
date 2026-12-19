@@ -183,6 +183,69 @@ func (app *application) vote(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+func (app *application) comments(w http.ResponseWriter, r *http.Request) {
+	// we fetch the post based one the received query string
+	postID := app.readIntWithDefault(r, "post_id", 0) // get the current postID
+	u := app.getUserFromContext(r.Context())          // get the current user
+	post, err := app.postRepo.GetByID(postID)
+	if err != nil {
+		app.errorLog.Printf("error getting post by id: %s\n", err.Error())
+		app.session.Put(r, "flash", "error getting post")
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
+	// we try to find the comments
+	comments, err := app.postRepo.GetComments(postID)
+	if err != nil {
+		app.errorLog.Printf("error getting comments: %s\n", err.Error())
+		app.session.Put(r, "flash", "error getting comments")
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
+	// we parse the form
+	if r.Method == http.MethodPost {
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
+
+		// we validate the form
+		form := NewForm(r.PostForm)
+		form.Required("comment").
+			MinLength("comment", 5).
+			MaxLength("comment", 160)
+		if !form.Valid() {
+			form.Errors.Add("generic", "The data you submitted was not valid.")
+			app.render(w, r, "comment.html", &templateData{
+				Form:     form,
+				Comments: comments,
+				Post:     post,
+			})
+			return
+		}
+
+		// we attempt to add the comment
+		_, err := app.postRepo.AddComment(u.ID, post.ID, r.FormValue("comment"))
+		if err != nil {
+			app.errorLog.Printf("error adding comment: %s\n", err.Error())
+			app.session.Put(r, "flash", "error adding comment")
+			http.Redirect(w, r, fmt.Sprintf("/comments?post_id=%d", post.ID), http.StatusSeeOther)
+			return
+		}
+
+		http.Redirect(w, r, fmt.Sprintf("/comments?post_id=%d", post.ID), http.StatusSeeOther)
+		return
+	}
+
+	app.render(w, r, "comments.html", &templateData{
+		Form:     NewForm(r.PostForm),
+		Comments: comments,
+		Post:     post,
+	})
+}
+
 func (app *application) submit(w http.ResponseWriter, r *http.Request) {
 
 	// Post request

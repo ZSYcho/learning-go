@@ -20,6 +20,8 @@ type templateData struct {
 	Flash           string
 	Posts           []Post
 	Metadata        Metadata
+	Comments        []Comment
+	Post            *Post
 }
 
 func NewTemplateRenderer(templateDir string, isDev bool) *TemplateRenderer {
