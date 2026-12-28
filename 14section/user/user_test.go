@@ -58,8 +58,14 @@ func TestInvalidUsernameTableWithSubTest(t *testing.T) {
 	}
 }
 
-func TestLogin(t *testing.T) {
+func TestLoginSuccess(t *testing.T) {
 	err, ok := Login("testusername")
 	assert.NoError(t, err)
 	assert.True(t, ok)
+}
+
+func TestLoginFailure(t *testing.T) {
+	err, ok := Login("1")
+	assert.Error(t, err)
+	assert.False(t, ok)
 }
